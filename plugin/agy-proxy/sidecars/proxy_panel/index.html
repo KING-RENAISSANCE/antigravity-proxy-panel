@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Antigravity 代理控制面板</title>
+  <script src="/preload.js"></script>
+  <link rel="stylesheet" href="/styles.css?v=6">
+  <style>
+    html, body { background: #0d1118 !important; color: #f8fafc !important; }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="app-shell" data-layout="tabs">
+    <!-- Layout 3: Left Geek Icon Rail (visible only in data-layout="rail") -->
+    <aside class="icon-rail" id="icon-rail" aria-label="侧栏导航">
+      <div class="rail-top">
+        <button type="button" class="rail-btn active" data-nav="dashboard" title="节点控台">
+          <span class="rail-ico">⚡</span>
+          <span class="rail-lbl">控台</span>
+        </button>
+        <button type="button" class="rail-btn" data-nav="sources" title="外部代理软件与端口通道">
+          <span class="rail-ico">🔌</span>
+          <span class="rail-lbl">软件</span>
+        </button>
+        <button type="button" class="rail-btn" data-nav="manual" title="手动添加与管理节点">
+          <span class="rail-ico">➕</span>
+          <span class="rail-lbl">手动</span>
+        </button>
+        <button type="button" class="rail-btn" data-nav="subs" title="远程机场订阅管理">
+          <span class="rail-ico">🔗</span>
+          <span class="rail-lbl">订阅</span>
+        </button>
+      </div>
+      <div class="rail-bottom">
+        <button type="button" class="rail-btn" id="btn-rail-layout" title="切换界面布局（顶栏 / 抽屉 / 侧栏）">
+          <span class="rail-ico">◫</span>
+          <span class="rail-lbl">布局</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-stage">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div class="title-group">
+          <span class="live-dot" id="live-dot"></span>
+          <h1 class="app-title">代理控制面板</h1>
+          <span class="channel-badge" id="channel-badge">检测中…</span>
+        </div>
+        <div class="top-actions">
+          <button type="button" class="btn btn-ghost btn-sm drawer-only" id="btn-drawer-sources" title="管理外部代理软件与端口通道">
+            🔌 来源
+          </button>
+          <button type="button" class="btn btn-accent-soft btn-sm" id="btn-quick-add" title="快捷添加节点或代理软件">
+            + 添加
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-switch-layout" title="一键切换布局风格：顶部胶囊双视图 / 毛玻璃滑入抽屉 / 左侧极客图标栏">
+            ◫ 顶栏
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-verify-exit" title="通过 127.0.0.1:17897 校验当前真实出站国家与 IP">
+            校验出口
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-test-all" title="对每个节点完整拉取 Google Gemini 391KB 真实接口载荷">
+            <span class="icon-bolt">⚡</span> 实测真实耗时
+          </button>
+        </div>
+      </header>
+
+      <!-- Layout 1: Top Segmented Navigation (visible in data-layout="tabs") -->
+      <nav class="top-seg-nav" id="top-seg-nav" role="tablist">
+        <button type="button" class="seg-nav-btn active" data-nav="dashboard">
+          ⚡ 节点控台 <span class="nav-badge" id="nav-badge-nodes">0</span>
+        </button>
+        <button type="button" class="seg-nav-btn" data-nav="sources">
+          🔌 外部软件与端口 <span class="nav-badge" id="nav-badge-sources">0</span>
+        </button>
+        <button type="button" class="seg-nav-btn" data-nav="manual">
+          ➕ 手动节点 <span class="nav-badge" id="nav-badge-manual">0</span>
+        </button>
+        <button type="button" class="seg-nav-btn" data-nav="subs">
+          🔗 远程订阅 <span class="nav-badge" id="nav-badge-subs">0</span>
+        </button>
+      </nav>
+
+      <!-- Warning Banners -->
+      <div class="warn-banner hidden" id="attach-warn-banner"></div>
+      <div class="warn-banner warn-danger hidden" id="core-missing-banner"></div>
+
+      <!-- ==================== VIEW 1: NODE DASHBOARD ==================== -->
+      <div class="view-pane active" id="view-dashboard">
+        <!-- Active Status Hero Card -->
+        <section class="hero-card">
+          <div class="hero-grid">
+            <div class="hero-main">
+              <div class="hero-label-row">
+                <span class="hero-label">当前实际出口节点（端到端真实完成耗时）</span>
+                <span class="mode-pill" id="active-mode-pill">--</span>
+                <span class="source-pill hidden" id="exit-source-pill"></span>
+              </div>
+              <div class="exit-node-row">
+                <span class="region-tag" id="exit-region-tag">--</span>
+                <span class="exit-node-name" id="exit-node-name">正在读取状态…</span>
+                <span class="delay-badge" id="exit-delay-badge">--</span>
+              </div>
+              <div class="sub-info" id="external-status-line">正在同步内核状态…</div>
+              <div class="trace-banner hidden" id="trace-banner"></div>
+            </div>
+            <div class="hero-stats">
+              <div class="stat-item">
+                <span class="stat-label">并发连接</span>
+                <span class="stat-val" id="stat-conns">0</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">累计下行</span>
+                <span class="stat-val" id="stat-down">0 B</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">累计上行</span>
+                <span class="stat-val" id="stat-up">0 B</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mode-bar">
+            <div class="mode-seg" role="group" aria-label="选路模式切换">
+              <button type="button" class="seg-btn" id="mode-auto-fast" title="自动挑选实测 Gemini 端到端响应最快的节点">
+                ⚡ 自动选真实最快
+              </button>
+              <button type="button" class="seg-btn" id="mode-auto-failover">
+                🛡️ 自动故障转移
+              </button>
+              <span class="seg-hint" id="manual-pin-indicator">点击下方任意节点即可锁定</span>
+            </div>
+            <div class="policy-toggle">
+              <label class="toggle-label" title="开启后由内置独立内核统一托管所有来源与手动节点；关闭则允许自动协同外部 Clash 系全局模式">
+                <input type="checkbox" id="chk-force-internal">
+                <span>强制独立内核</span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- Source Category Tabs + Region Filters + Search -->
+        <section class="toolbar">
+          <div class="source-cat-bar" id="source-cat-filters">
+            <button type="button" class="cat-tab active" data-cat="ALL">全部节点 <span class="pill-count" id="cat-count-all">0</span></button>
+            <button type="button" class="cat-tab" data-cat="external_app">外部软件 <span class="pill-count" id="cat-count-ext">0</span></button>
+            <button type="button" class="cat-tab" data-cat="subscription">远程订阅 <span class="pill-count" id="cat-count-sub">0</span></button>
+            <button type="button" class="cat-tab" data-cat="manual">手动节点 <span class="pill-count" id="cat-count-man">0</span></button>
+            <button type="button" class="cat-tab" data-cat="local_port">端口通道 <span class="pill-count" id="cat-count-port">0</span></button>
+          </div>
+
+          <div class="filter-pills" id="region-filters">
+            <button type="button" class="pill active" data-region="ALL">全地区 <span class="pill-count" id="count-all">0</span></button>
+            <button type="button" class="pill" data-region="US">美国</button>
+            <button type="button" class="pill" data-region="JP">日本</button>
+            <button type="button" class="pill" data-region="SG">新加坡</button>
+            <button type="button" class="pill" data-region="HK">香港</button>
+            <button type="button" class="pill" data-region="GEMINI">Gemini</button>
+            <button type="button" class="pill" data-region="OTHER">欧/加/台/其他</button>
+          </div>
+
+          <div class="search-sort-row">
+            <input type="search" id="search-input" class="search-input" placeholder="搜索节点名、来源软件、协议（如 v2rayN / VLESS / 日本 / Gemini）…">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-sort-mode" data-sort="delay">
+              排序: 真实耗时 ↑
+            </button>
+          </div>
+        </section>
+
+        <!-- Node List -->
+        <main class="node-list" id="node-list" role="list">
+          <div class="empty-state">正在加载合规节点列表…</div>
+        </main>
+      </div>
+
+      <!-- ==================== WORKSPACE CONTAINER (inline in tabs/rail, glass slide-over in drawer) ==================== -->
+      <div class="drawer-backdrop hidden" id="drawer-backdrop"></div>
+      <div class="workspace-sheet" id="workspace-sheet">
+        <div class="sheet-header drawer-only">
+          <div class="sheet-tabs" id="drawer-sub-tabs">
+            <button type="button" class="sheet-tab active" data-nav="sources">🔌 外部软件与端口</button>
+            <button type="button" class="sheet-tab" data-nav="manual">➕ 手动节点</button>
+            <button type="button" class="sheet-tab" data-nav="subs">🔗 远程订阅</button>
+          </div>
+          <button type="button" class="icon-close-btn" id="btn-close-drawer" title="收起抽屉">✕</button>
+        </div>
+
+        <!-- ==================== VIEW 2: EXTERNAL APPS & PORTS ==================== -->
+        <section class="view-pane manage-scroll" id="view-sources">
+          <!-- Auto Scan Card -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">🔍 自动扫描本机常用代理软件</h2>
+                <p class="card-desc">支持 Clash Verge Rev / Mihomo Party / FlClash / Clash Nyanpasu / CFW / v2rayN / NekoBox / Hiddify 及本地代理端口</p>
+              </div>
+              <div class="card-actions">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-sync-all-sources" title="立即重新同步所有已启用的外部软件与订阅">🔄 全部同步</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-scan-clients">开始扫描</button>
+              </div>
+            </div>
+            <div class="scan-grid" id="scan-results-grid">
+              <div class="muted-hint">点击「开始扫描」自动发现本机已安装的代理软件与运行端口，一键抽离节点或挂接端口通道。</div>
+            </div>
+          </div>
+
+          <!-- Active External Sources & Ports List -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">已接入的外部软件与本地端口</h2>
+                <p class="card-desc">每个来源可独立开关、立即同步或移除；变更后内置内核毫秒级热重载，不中断对话</p>
+              </div>
+            </div>
+            <div class="source-list" id="external-sources-list">
+              <div class="muted-hint">暂未接入外部软件或端口通道</div>
+            </div>
+          </div>
+
+          <!-- Add Custom Software Path or Local Port -->
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">手动接入其他代理软件或本地端口</h2>
+              <div class="mini-seg" id="ext-add-mode-tabs">
+                <button type="button" class="mini-seg-btn active" data-ext-tab="port">挂接本地端口通道</button>
+                <button type="button" class="mini-seg-btn" data-ext-tab="app">指定软件配置路径</button>
+              </div>
+            </div>
+
+            <!-- Subform A: Local Port Upstream -->
+            <form class="form-grid" id="form-add-port">
+              <div class="safety-note">
+                🛡️ <strong>防泄漏强制校验</strong>：接入任意本地 HTTP/SOCKS5 代理端口前，面板会自动实测该端口的真实出站国家 IP，严禁中国大陆及受限地区出口入库。
+              </div>
+              <div class="field-row cols-2">
+                <label class="field">
+                  <span>通道名称</span>
+                  <input type="text" id="port-name" placeholder="如：v2rayN 全局通道 / Hiddify 端口" required>
+                </label>
+                <label class="field">
+                  <span>代理协议</span>
+                  <select id="port-protocol">
+                    <option value="socks5">SOCKS5（推荐，v2rayN/NekoBox常用）</option>
+                    <option value="http">HTTP / Mixed（Clash/Hiddify常用）</option>
+                  </select>
+                </label>
+              </div>
+              <div class="field-row cols-2">
+                <label class="field">
+                  <span>监听主机</span>
+                  <input type="text" id="port-host" value="127.0.0.1" required>
+                </label>
+                <label class="field">
+                  <span>端口号</span>
+                  <input type="number" id="port-num" placeholder="如 10808 / 7890 / 2080 / 12334" min="1" max="65535" required>
+                </label>
+              </div>
+              <div class="field-row cols-2">
+                <label class="field">
+                  <span>用户名（可选）</span>
+                  <input type="text" id="port-user" placeholder="无认证留空">
+                </label>
+                <label class="field">
+                  <span>密码（可选）</span>
+                  <input type="password" id="port-pass" placeholder="无认证留空">
+                </label>
+              </div>
+              <div class="probe-result hidden" id="port-probe-result"></div>
+              <div class="form-actions">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-test-port-only">🌐 仅测出口 IP</button>
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-port">🛡️ 校验合规出口并接入</button>
+              </div>
+            </form>
+
+            <!-- Subform B: External Software Path -->
+            <form class="form-grid hidden" id="form-add-ext-app">
+              <div class="field-row cols-2">
+                <label class="field">
+                  <span>代理软件类型</span>
+                  <select id="ext-client-type">
+                    <option value="clash_verge">Clash Verge Rev</option>
+                    <option value="mihomo_party">Mihomo Party / Clash Party</option>
+                    <option value="flclash">FlClash</option>
+                    <option value="clash_nyanpasu">Clash Nyanpasu</option>
+                    <option value="clash_cfw">Clash for Windows</option>
+                    <option value="v2rayn">v2rayN (guiNDB.db / guiNConfig.json)</option>
+                    <option value="nekobox">NekoBox / NekoRay (profiles目录)</option>
+                    <option value="hiddify">Hiddify / Sing-box JSON</option>
+                    <option value="custom_yaml">其他 Clash YAML 配置文件</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>显示名称</span>
+                  <input type="text" id="ext-app-name" placeholder="如：我的 v2rayN / FlClash">
+                </label>
+              </div>
+              <label class="field">
+                <span>配置文件或数据目录绝对路径</span>
+                <input type="text" id="ext-config-path" placeholder="如：D:\v2rayN\guiConfigs\guiNDB.db 或 C:\...\config.yaml" required>
+              </label>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-ext-app">解析节点并接入内置池</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Optional Mihomo Core Path Settings -->
+          <details class="card collapsible-card" id="core-settings-card">
+            <summary class="card-title-summary">⚙️ 内置 Mihomo 内核路径配置（无 Clash Verge 电脑可在此指定）</summary>
+            <div class="form-grid" style="margin-top: 10px;">
+              <p class="card-desc">如果你电脑上没有 Clash Verge，可以手动指定任意 <code>mihomo.exe</code> / <code>FlClashCore.exe</code> 路径作为内置独立内核。</p>
+              <div id="discovered-cores-list" class="chip-list"></div>
+              <div class="field-row-inline">
+                <input type="text" id="core-exe-input" class="search-input" placeholder="输入 mihomo.exe 完整路径，如 D:\Tools\mihomo.exe">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-set-core-path">应用内核</button>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <!-- ==================== VIEW 3: MANUAL NODES ==================== -->
+        <section class="view-pane manage-scroll" id="view-manual">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">➕ 手动添加代理节点</h2>
+                <p class="card-desc">支持分享链接批量粘贴、可视化表单填参、Clash YAML 片段及本地文件导入</p>
+              </div>
+              <div class="mini-seg" id="manual-input-tabs">
+                <button type="button" class="mini-seg-btn active" data-man-tab="paste">链接/YAML 粘贴</button>
+                <button type="button" class="mini-seg-btn" data-man-tab="form">可视化表单</button>
+                <button type="button" class="mini-seg-btn" data-man-tab="file">导入文件</button>
+              </div>
+            </div>
+
+            <!-- Mode 1: Smart Paste (URI / Base64 / Clash YAML / Sing-box JSON) -->
+            <div class="form-grid" id="man-tab-paste">
+              <label class="field">
+                <span>粘贴分享链接（每行一条）、Base64 文本或 Clash YAML 片段</span>
+                <textarea id="paste-nodes-input" rows="5" class="code-textarea" placeholder="支持：vless://  vmess://  trojan://  ss://  hysteria2://  hy2://  tuic://  socks5://  http://&#10;也可直接粘贴 Base64 节点列表、Clash proxies YAML 或 Sing-box JSON…"></textarea>
+              </label>
+              <div class="preview-box hidden" id="paste-preview-box"></div>
+              <div class="form-footer-row">
+                <label class="toggle-label" title="用于名称含国内中转城市（如 广州IEPL-日本）但实际出口在合规海外的节点">
+                  <input type="checkbox" id="paste-verified-compliant">
+                  <span>已确认合规海外出口（跳过名称地区词拦截）</span>
+                </label>
+                <div class="form-actions">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-paste-clear">清空</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-paste-import">一键导入并生效</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Mode 2: Structured Visual Form (Basic + Collapsible Advanced + YAML fallback) -->
+            <form class="form-grid hidden" id="man-tab-form">
+              <div class="field-row cols-3">
+                <label class="field">
+                  <span>协议类型</span>
+                  <select id="mf-type">
+                    <option value="vless">VLESS (TLS / Reality)</option>
+                    <option value="vmess">VMess</option>
+                    <option value="trojan">Trojan</option>
+                    <option value="ss">Shadowsocks (SS)</option>
+                    <option value="hysteria2">Hysteria2 (Hy2)</option>
+                    <option value="socks5">SOCKS5 代理</option>
+                    <option value="http">HTTP / HTTPS 代理</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>节点名称</span>
+                  <input type="text" id="mf-name" placeholder="如：日本东京自建VPS" required>
+                </label>
+                <label class="field">
+                  <span>端口</span>
+                  <input type="number" id="mf-port" placeholder="443" min="1" max="65535" required>
+                </label>
+              </div>
+
+              <div class="field-row cols-2">
+                <label class="field">
+                  <span>服务器地址（域名或 IP）</span>
+                  <input type="text" id="mf-server" placeholder="如：jp.example.com 或 1.2.3.4" required>
+                </label>
+                <label class="field" id="mf-wrap-auth-main">
+                  <span id="mf-label-auth-main">UUID / 密码</span>
+                  <input type="text" id="mf-auth-main" placeholder="填写 UUID 或密码">
+                </label>
+              </div>
+
+              <div class="field-row cols-2 hidden" id="mf-wrap-cipher-user">
+                <label class="field" id="mf-wrap-cipher">
+                  <span>加密方式 (Cipher)</span>
+                  <select id="mf-cipher">
+                    <option value="auto">auto</option>
+                    <option value="aes-256-gcm">aes-256-gcm</option>
+                    <option value="aes-128-gcm">aes-128-gcm</option>
+                    <option value="chacha20-ietf-poly1305">chacha20-ietf-poly1305</option>
+                    <option value="2022-blake3-aes-128-gcm">2022-blake3-aes-128-gcm</option>
+                    <option value="2022-blake3-aes-256-gcm">2022-blake3-aes-256-gcm</option>
+                    <option value="none">none</option>
+                  </select>
+                </label>
+                <label class="field hidden" id="mf-wrap-username">
+                  <span>代理用户名（可选）</span>
+                  <input type="text" id="mf-username" placeholder="无认证留空">
+                </label>
+                <label class="field hidden" id="mf-wrap-alterid">
+                  <span>AlterId</span>
+                  <input type="number" id="mf-alterid" value="0" min="0">
+                </label>
+              </div>
+
+              <!-- Collapsible Advanced Transport / TLS / Reality Options -->
+              <details class="adv-details" id="mf-adv-details">
+                <summary>🔧 进阶传输与安全参数（TLS / Reality / WS / gRPC / ALPN / Obfs）</summary>
+                <div class="adv-body">
+                  <div class="field-row cols-3">
+                    <label class="field">
+                      <span>传输协议 (Network)</span>
+                      <select id="mf-network">
+                        <option value="tcp">TCP</option>
+                        <option value="ws">WebSocket (ws)</option>
+                        <option value="grpc">gRPC</option>
+                        <option value="h2">HTTP/2 (h2)</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>SNI / ServerName</span>
+                      <input type="text" id="mf-sni" placeholder="如：www.cloudflare.com">
+                    </label>
+                    <label class="field">
+                      <span>指纹 (Fingerprint)</span>
+                      <select id="mf-fp">
+                        <option value="">默认</option>
+                        <option value="chrome">chrome</option>
+                        <option value="firefox">firefox</option>
+                        <option value="safari">safari</option>
+                        <option value="edge">edge</option>
+                        <option value="random">random</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="field-row cols-2">
+                    <label class="field">
+                      <span>WS/H2 Path 或 gRPC ServiceName</span>
+                      <input type="text" id="mf-path" placeholder="如：/ws 或 grpcService">
+                    </label>
+                    <label class="field">
+                      <span>WS/H2 伪装 Host</span>
+                      <input type="text" id="mf-host" placeholder="可选">
+                    </label>
+                  </div>
+                  <div class="field-row cols-3">
+                    <label class="field">
+                      <span>VLESS Flow</span>
+                      <input type="text" id="mf-flow" placeholder="如：xtls-rprx-vision">
+                    </label>
+                    <label class="field">
+                      <span>Reality Public-Key</span>
+                      <input type="text" id="mf-pbk" placeholder="Reality 公钥">
+                    </label>
+                    <label class="field">
+                      <span>Reality Short-ID</span>
+                      <input type="text" id="mf-sid" placeholder="可选 short-id">
+                    </label>
+                  </div>
+                  <div class="field-row cols-3">
+                    <label class="field">
+                      <span>ALPN（逗号分隔）</span>
+                      <input type="text" id="mf-alpn" placeholder="如：h2,http/1.1">
+                    </label>
+                    <label class="field">
+                      <span>Hy2 混淆类型 (obfs)</span>
+                      <input type="text" id="mf-obfs" placeholder="如：salamander">
+                    </label>
+                    <label class="field">
+                      <span>Hy2 混淆密码</span>
+                      <input type="text" id="mf-obfs-pass" placeholder="可选">
+                    </label>
+                  </div>
+                  <div class="check-row">
+                    <label class="toggle-label"><input type="checkbox" id="mf-tls" checked><span>启用 TLS</span></label>
+                    <label class="toggle-label"><input type="checkbox" id="mf-skip-cert"><span>跳过证书校验</span></label>
+                    <label class="toggle-label"><input type="checkbox" id="mf-udp" checked><span>启用 UDP</span></label>
+                  </div>
+                </div>
+              </details>
+
+              <div class="form-footer-row">
+                <label class="toggle-label">
+                  <input type="checkbox" id="mf-verified-compliant">
+                  <span>已确认合规海外出口</span>
+                </label>
+                <div class="form-actions">
+                  <button type="reset" class="btn btn-ghost btn-sm">重置</button>
+                  <button type="submit" class="btn btn-primary btn-sm">保存节点并热重载</button>
+                </div>
+              </div>
+            </form>
+
+            <!-- Mode 3: Local File Import -->
+            <div class="form-grid hidden" id="man-tab-file">
+              <label class="file-dropzone" for="file-import-input">
+                <input type="file" id="file-import-input" accept=".yaml,.yml,.json,.txt,.conf" class="hidden">
+                <span class="drop-ico">📄</span>
+                <span class="drop-title">点击选择本地配置文件</span>
+                <span class="drop-sub">支持 Clash <code>.yaml/.yml</code>、Sing-box <code>.json</code>、分享链接/Base64 <code>.txt</code></span>
+              </label>
+              <div class="preview-box hidden" id="file-preview-box"></div>
+              <div class="form-footer-row">
+                <label class="toggle-label">
+                  <input type="checkbox" id="file-verified-compliant">
+                  <span>已确认合规海外出口（跳过名称地区词拦截）</span>
+                </label>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-file-import" disabled>导入已解析节点</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Saved Manual Nodes List -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">已保存的手动节点 (<span id="manual-saved-count">0</span>)</h2>
+                <p class="card-desc">支持单节点隔离出口检测（不中断当前对话）、可视化/YAML 编辑、备份导出与删除</p>
+              </div>
+              <div class="card-actions">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-export-yaml">导出 YAML</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-export-json">备份 JSON</button>
+              </div>
+            </div>
+            <div class="source-list" id="manual-nodes-list">
+              <div class="muted-hint">还没有手动添加的节点，可在上方粘贴链接或用表单录入。</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 4: REMOTE SUBSCRIPTIONS ==================== -->
+        <section class="view-pane manage-scroll" id="view-subs">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">🔗 添加远程机场订阅</h2>
+                <p class="card-desc">支持 Clash YAML / Base64 通用订阅链接；默认严格走当前代理拉取，绝不静默直连</p>
+              </div>
+            </div>
+            <form class="form-grid" id="form-add-sub">
+              <div class="field-row cols-2">
+                <label class="field">
+                  <span>订阅名称</span>
+                  <input type="text" id="sub-name" placeholder="如：主力机场 / 备用节点订阅" required>
+                </label>
+                <label class="field">
+                  <span>自动更新频率</span>
+                  <select id="sub-refresh-hours">
+                    <option value="0">仅手动点击更新</option>
+                    <option value="12">每 12 小时自动更新（仅走代理）</option>
+                    <option value="24">每 24 小时自动更新（仅走代理）</option>
+                  </select>
+                </label>
+              </div>
+              <label class="field">
+                <span>订阅链接 (HTTP / HTTPS)</span>
+                <input type="url" id="sub-url" placeholder="https://..." required>
+              </label>
+              <div class="form-footer-row">
+                <label class="toggle-label warn-checkbox" title="仅当全新安装且没有任何可用外部软件/节点时，手动勾选以直连拉取首次订阅">
+                  <input type="checkbox" id="sub-allow-direct">
+                  <span>允许本次直连拉取（仅无代理冷启动时勾选）</span>
+                </label>
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-sub">拉取订阅并生效</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">已添加的远程订阅</h2>
+                <p class="card-desc">自动与外部软件节点及手动节点融合测速，重名节点自动加来源后缀防冲突</p>
+              </div>
+            </div>
+            <div class="source-list" id="subs-list">
+              <div class="muted-hint">暂未添加远程订阅链接</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ==================== SLIDE-OVER MANUAL NODE EDITOR DRAWER ==================== -->
+    <div class="edit-backdrop hidden" id="edit-backdrop"></div>
+    <aside class="edit-drawer hidden" id="edit-node-drawer" aria-label="编辑手动节点">
+      <div class="edit-drawer-head">
+        <div>
+          <h3 class="edit-drawer-title">✏️ 编辑手动节点</h3>
+          <span class="card-desc" id="edit-drawer-subtitle">--</span>
+        </div>
+        <button type="button" class="icon-close-btn" id="btn-close-edit">✕</button>
+      </div>
+      <div class="edit-drawer-body">
+        <div class="mini-seg" id="edit-mode-tabs">
+          <button type="button" class="mini-seg-btn active" data-edit-tab="yaml">高级 YAML 编辑（全字段）</button>
+          <button type="button" class="mini-seg-btn" data-edit-tab="basic">快速改基础信息</button>
+        </div>
+
+        <div id="edit-tab-yaml" class="form-grid">
+          <label class="field">
+            <span>Mihomo 节点 YAML 配置</span>
+            <textarea id="edit-yaml-textarea" rows="13" class="code-textarea"></textarea>
+          </label>
+        </div>
+
+        <div id="edit-tab-basic" class="form-grid hidden">
+          <label class="field">
+            <span>节点名称</span>
+            <input type="text" id="edit-basic-name">
+          </label>
+          <div class="field-row cols-2">
+            <label class="field">
+              <span>服务器地址</span>
+              <input type="text" id="edit-basic-server">
+            </label>
+            <label class="field">
+              <span>端口</span>
+              <input type="number" id="edit-basic-port" min="1" max="65535">
+            </label>
+          </div>
+          <label class="field">
+            <span>UUID / 密码</span>
+            <input type="text" id="edit-basic-secret">
+          </label>
+          <label class="field">
+            <span>SNI / ServerName（可选）</span>
+            <input type="text" id="edit-basic-sni">
+          </label>
+        </div>
+
+        <label class="toggle-label">
+          <input type="checkbox" id="edit-verified-compliant">
+          <span>已确认合规海外出口（跳过名称地区词拦截）</span>
+        </label>
+        <div class="probe-result hidden" id="edit-probe-result"></div>
+      </div>
+      <div class="edit-drawer-foot">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-edit-probe">🌐 隔离探测真实出口</button>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-edit-cancel">取消</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-edit-save">保存并热重载</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="/app.js?v=6"></script>
+</body>
+</html>

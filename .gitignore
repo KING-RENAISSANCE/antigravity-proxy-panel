@@ -1,0 +1,33 @@
+# Compiled binaries & icons
+*.exe
+*.ico
+*.dll
+
+# Logs & runtime state
+*.log
+*.old
+runtime-status.json
+real-delays.json
+proxy-settings.ini
+proxy-sources.json
+external-clash-targets.json
+
+# Clash / Mihomo data, subscriptions, and GeoIP databases
+*.db
+*.sqlite
+*.sqlite-*
+*.yaml
+*.yml
+*.mmdb
+*.dat
+mihomo-data/
+backup/
+
+# ASAR backups & temp files
+*.asar
+*.asar.*
+
+# Node / OS clutter
+node_modules/
+.DS_Store
+Thumbs.db

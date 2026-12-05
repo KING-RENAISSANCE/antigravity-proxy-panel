@@ -1,0 +1,13 @@
+{
+  "name": "agy-proxy",
+  "displayName": "Antigravity 代理控制面板",
+  "version": "2.0.0",
+  "description": "Antigravity 内置多源合规代理控制面板：支持接入 Clash 全家桶 / v2rayN / NekoBox / Hiddify 与通用本地端口，支持面板内手动添加节点与远程订阅，实时 Gemini 端到端真延迟测速与三态布局切换。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开代理控制面板查看所有节点延迟",
+    "扫描本机常用代理软件并导入节点",
+    "在代理面板手动添加新节点并检测真实出口",
+    "测试所有代理节点延迟并切换到最快节点"
+  ]
+}

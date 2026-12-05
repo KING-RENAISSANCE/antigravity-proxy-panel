@@ -1,0 +1,26 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "代理控制面板",
+  "description": "多源合规代理控台：支持接入 Clash 全家桶 / v2rayN / NekoBox / Hiddify、挂接本地 HTTP/SOCKS5 端口、手动录入节点与远程订阅，支持 Gemini 端到端真延迟实测与三态布局切换。",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": false
+  },
+  "ui_config": {
+    "display_name": "代理控制面板",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "代理控制面板"
+      },
+      {
+        "path": "/?surface=sidebar",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_SIDEBAR",
+        "title": "代理面板"
+      }
+    ]
+  }
+}
